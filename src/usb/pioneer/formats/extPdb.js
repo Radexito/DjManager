@@ -45,9 +45,10 @@ const EXT_HEADER_WORD16 = 1;
  * their position in the input, never by id: a tree whose ids repeat still comes
  * out with every row in place.
  *
- * This is a helper for callers that only have positions. The builder itself
- * writes the array it is given, because a caller reading rekordbox's own
- * `myTag` table already has the order in `sequenceNo`.
+ * This is the order the file stores: a player walks the tag list expecting each
+ * category immediately followed by the tags under it. The builder applies it
+ * itself, so a caller that hands over a flat `sequenceNo` list still gets the
+ * layout rekordbox writes.
  *
  * @param {Array<{id:number,name:string,parentId?:number,position?:number,isCategory?:boolean}>} tags
  * @returns {Array<object>} a new array, never the input
@@ -119,14 +120,16 @@ export function buildExtPdbBuffer({
   masterTagId = 0,
   linkType = 4,
 } = {}) {
-  // The order is the caller's: rekordbox stores the tree in `Seq` order, which is
-  // what `myTag.sequenceNo` gives us. Rows are written exactly as they arrive.
-  const rows = tags.map((tag) => ({
-    id: Number(tag.id),
-    name: String(tag.name ?? ''),
-    parentId: Number(tag.parentId ?? tag.categoryId ?? 0),
-    position: Math.max(0, Number(tag.position ?? 0)),
-    isCategory: Boolean(tag.isCategory),
+  // The tree is stored category first, each category followed by its own tags,
+  // then tags whose category is not in the tree. A flat `sequenceNo` list from
+  // the application puts every category above every tag, which a player walking
+  // the table would show with the tags detached from their category.
+  const rows = orderExtTags(tags).map((tag) => ({
+    id: tag.id,
+    name: tag.name,
+    parentId: tag.parentId,
+    position: Math.max(0, tag.position),
+    isCategory: tag.isCategory,
   }));
   const tagsInOrder = rows;
   const rowsByType = new Map(EXT_TABLE_ORDER.map((type) => [type, []]));
