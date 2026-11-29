@@ -84,7 +84,7 @@ describe('buildExtPdbBuffer', () => {
     expect(pageHead(buffer, 8).rows).toBe(0);
   });
 
-  it('writes tags in the order it is given, with the per-page index', () => {
+  it('keeps a category before its tags, with the per-page index', () => {
     const tags = [
       tag(1, 'Genre', 0, 0, true),
       tag(2, 'Acid House', 1, 0),
@@ -103,6 +103,22 @@ describe('buildExtPdbBuffer', () => {
     expect(rows.map((row) => row.id)).toEqual([1, 2, 3, 4, 5]);
     expect(rows.map((row) => row.isCategory)).toEqual([1, 0, 0, 1, 0]);
     expect(rows.map((row) => row.index)).toEqual([0, 0x20, 0x40, 0x60, 0x80]);
+    expect(rows.map((row) => row.parentId)).toEqual([0, 1, 1, 0, 4]);
+  });
+
+  it('reorders a flat sequence into one category followed by its own tags', () => {
+    // The application's `listMyTags` returns every category first, then every
+    // tag, which is the order a caller naturally hands over.
+    const tags = [
+      tag(4, 'Mood', 0, 1, true),
+      tag(2, 'Acid House', 1, 0),
+      tag(5, 'Dark', 4, 0),
+      tag(1, 'Genre', 0, 0, true),
+      tag(3, 'Deep House', 1, 1),
+    ];
+    const buffer = buildExtPdbBuffer({ tags, masterTagId: 7 });
+    const rows = tagRows(buffer, 8);
+    expect(rows.map((row) => row.id)).toEqual([1, 2, 3, 4, 5]);
     expect(rows.map((row) => row.parentId)).toEqual([0, 1, 1, 0, 4]);
   });
 
