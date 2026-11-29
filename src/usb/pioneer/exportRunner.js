@@ -575,6 +575,23 @@ export function createPioneerExportRunner(deps) {
     const extPath = path.join(job.staging, EXT_PDB_REL);
     const extWritten = myTags.length > 0;
     if (extWritten) {
+      // The player reads the junction by the track's row number in the
+      // `export.pdb` this export just planned, not by the library id, so the
+      // numbering is reproduced here in the same order the PDB writer gets.
+      const tagIds = new Set(myTags.map((tag) => Number(tag.id)));
+      const trackPdbIds = new Map();
+      let pdbId = 0;
+      for (const trackId of mergedTracks.keys()) trackPdbIds.set(trackId, ++pdbId);
+      const seen = new Set();
+      const trackTags = [];
+      for (const assignment of getTagAssignmentsForTracks([...mergedTracks.keys()]) ?? []) {
+        const trackId = trackPdbIds.get(assignment.trackId ?? assignment.track_id);
+        const tagId = Number(assignment.tagId ?? assignment.tag_id);
+        if (!trackId || !tagIds.has(tagId) || seen.has(`${trackId}:${tagId}`)) continue;
+        seen.add(`${trackId}:${tagId}`);
+        trackTags.push({ trackId, tagId });
+      }
+      trackTags.sort((a, b) => a.trackId - b.trackId || a.tagId - b.tagId);
       fs.mkdirSync(path.dirname(extPath), { recursive: true });
       fs.writeFileSync(
         extPath,
@@ -586,6 +603,7 @@ export function createPioneerExportRunner(deps) {
             position: Number(tag.sequenceNo ?? 0),
             isCategory: Number(tag.attribute) === 1,
           })),
+          trackTags,
           masterTagId: getMyTagMasterId() ?? 0,
         })
       );

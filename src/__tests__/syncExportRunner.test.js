@@ -164,6 +164,28 @@ function publishedLibrary(root) {
   return readLibrary(buffer);
 }
 
+/** Track/tag junction rows of the published `exportExt.pdb`, in file order. */
+function extTrackTagRows(root) {
+  const buffer = fs.readFileSync(path.join(root, 'PIONEER', 'rekordbox', 'exportExt.pdb'));
+  const PAGE = 4096;
+  for (let page = 0; page < buffer.length / PAGE; page++) {
+    if (buffer.readUInt32LE(page * PAGE + 8) !== 4) continue;
+    const count =
+      (buffer[page * PAGE + 24] |
+        (buffer[page * PAGE + 25] << 8) |
+        (buffer[page * PAGE + 26] << 16)) %
+      8192;
+    if (count === 0) continue;
+    const rows = [];
+    for (let i = 0; i < count; i++) {
+      const at = page * PAGE + 40 + i * 16;
+      rows.push({ trackId: buffer.readUInt32LE(at + 4), tagId: buffer.readUInt32LE(at + 8) });
+    }
+    return rows;
+  }
+  return [];
+}
+
 describe('export runner', () => {
   it('writes audio, playlists, settings and a readable database', async () => {
     const root = stick();
@@ -498,6 +520,34 @@ describe('export runner', () => {
     const third = await runAgain();
     expect(calls()).toBe(4);
     expect(third.summary).toMatchObject({ coverCount: 1, coverWrittenCount: 1 });
+  });
+
+  it('writes track/tag junctions against the pdb row numbers', async () => {
+    const root = stick();
+    const { runner } = buildRunner({
+      getMyTags: () => [
+        { id: 1, name: 'Genre', parentId: 0, sequenceNo: 0, attribute: 1 },
+        { id: 5, name: 'Peak Time', parentId: 1, sequenceNo: 0, attribute: 0 },
+      ],
+      getTagAssignmentsForTracks: () => [
+        { track_id: 2, tag_id: 5 },
+        { track_id: 1, tag_id: 5 },
+        { track_id: 999, tag_id: 5 },
+        { track_id: 1, tag_id: 77 },
+        { track_id: 1, tag_id: 5 },
+      ],
+      getMyTagMasterId: () => 4242,
+    });
+
+    await runOn(root, runner, runner.plan({ playlistIds: [7] }));
+
+    // The library ids are 1 and 2 and the pdb numbers them in the same order;
+    // the assignment for a track outside the export and the tag outside the tree
+    // are dropped, and the duplicate pair is written once.
+    expect(extTrackTagRows(root)).toEqual([
+      { trackId: 1, tagId: 5 },
+      { trackId: 2, tagId: 5 },
+    ]);
   });
 
   it('writes no device library unless it is turned on and has a key', async () => {
