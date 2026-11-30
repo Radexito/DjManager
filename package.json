@@ -171,7 +171,7 @@
     "better-sqlite3": "^13.2.0",
     "better-sqlite3-multiple-ciphers": "^13.2.0",
     "onnxruntime-node": "^1.31.1",
-    "react-virtualized": "^9.22.6",
+    "react-virtualized": "^10.0.2",
     "react-window": "^2.5.3"
   },
   "overrides": {
