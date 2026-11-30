@@ -161,7 +161,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.6.1",
     "prettier": "^3.10.1",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "wait-on": "^9.5.1"
   },
   "dependencies": {
